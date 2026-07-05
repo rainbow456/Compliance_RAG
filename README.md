@@ -2,33 +2,6 @@
 
 这是一个可以在笔记本上本地跑通的最小可行版本,全流程本地化(embedding、rerank、生成模型均不依赖外部API),用于验证"检索是否准确、分类逻辑是否合理"这两个核心问题。
 
-## 重要:如果你是从旧版本升级过来的,请先看这里
-
-这一版把 embedding 模型从"本地 HuggingFace 的 bge-small-zh"换成了"Ollama 托管的 bge-m3",原因是原来的 `sentence-transformers` + `torch` 依赖比较重,每次冷启动加载慢;换成 Ollama 托管后,复用已经常驻后台的 Ollama 服务,加载速度明显更快。
-
-升级步骤:
-
-```powershell
-# 1. 拉取新的embedding模型
-ollama pull bge-m3
-
-# 2. 重新安装依赖(去掉了旧的torch/sentence-transformers)
-pip install -r requirements.txt
-
-# 3. 因为新旧embedding模型的向量维度不同,不能混用,必须删除旧的向量库重新构建
-Remove-Item -Recurse -Force chroma_db
-python ingest.py
-```
-
-## 关于"每次运行都很慢"的说明(Streamlit缓存机制)
-
-`app.py` 里用 `@st.cache_resource` 缓存了模型加载,这个缓存的生效逻辑是:**只要被装饰的函数代码内容没有改动,同一个 Streamlit 进程里就只会加载一次**,后续提问、切换页面都直接复用,不会重新加载。
-
-也就是说:
-- 如果你正在改代码,每次保存都会让缓存失效、触发重新加载,这是正常现象,不是bug
-- 如果代码没有改动,只是重启了 `streamlit run app.py` 这个进程,也会重新加载一次(这个是没法避免的,进程重启内存就清空了),但换了 embedding 方案后这一次加载会快很多
-- 如果代码没改、进程也没重启,只是在网页里连续提问,理论上不应该看到重复的长时间加载;如果还是很慢,大概率是"生成回答"本身耗时(模型推理慢),而不是"加载模型"耗时,这两者不要混淆
-
 ## 一、环境准备
 
 ### 1. 安装 Ollama 并拉取模型
